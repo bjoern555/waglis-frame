@@ -1,0 +1,15 @@
+[Unit]
+Description=Inky Frame: show newest uploaded image
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=bjoern
+WorkingDirectory=/home/bjoern/inky-frame
+EnvironmentFile=/home/bjoern/inky-frame/frame.env
+ExecStart=/home/bjoern/.virtualenvs/pimoroni/bin/python -u frame_poller.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

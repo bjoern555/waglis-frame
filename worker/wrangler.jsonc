@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "frame",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/*.png", "**/*.ttf"], "fallthrough": true }
+  ],
+  // Images and thumbnails (binary).
+  "kv_namespaces": [{ "binding": "STORE", "id": "4b0bdd6d14a944e78a18957f8789d1f0" }],
+  // Queue, planned dates and the current image.
+  "d1_databases": [{ "binding": "DB", "database_name": "inky-frame", "database_id": "a186a2ad-11c7-4540-b53f-0a8321ef68bb" }],
+  // Runs hourly; the code itself checks for 3:00 Swiss time (handles summer time).
+  "triggers": { "crons": ["5 * * * *"] }
+  // Secrets (set with `npx wrangler secret put <NAME>`): UPLOAD_PASSWORD, FRAME_TOKEN
+}

@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="gsw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wagli's Frame</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wagli's Frame">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root {
+    --bg: #ffffff; --card: #fff; --text: #1d1d1b; --muted: #75726b;
+    --accent: #1d1d1b; --border: #e4e2dc; --error: #b3261e; --ok: #2e7d32; --chip: #f2f1ed;
+    --frame: #1e1b1f; --panel: #e8e8e4;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: #fff; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    /* white wall, a little light from the top */
+    background: radial-gradient(120% 70% at 50% 0%, #ffffff 0%, #fbfbfa 55%, #f3f3f1 100%) fixed;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  main { width: 100%; max-width: 520px; margin: 0 auto; }
+  h1 { margin: 0; font: 400 1.6rem/1.2 Georgia, "Times New Roman", serif; letter-spacing: .01em; }
+  p.sub { margin: 0 0 20px; color: var(--muted); font-size: .95rem; }
+  label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 6px; }
+  input[type=password] {
+    width: 100%; padding: 10px 12px; font: inherit; color: var(--text); background: transparent;
+    border: 1px solid var(--border); border-radius: 10px; margin-bottom: 18px;
+  }
+  .pick {
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    aspect-ratio: 4 / 3; border: 1.5px dashed var(--border); border-radius: 12px;
+    color: var(--muted); cursor: pointer; margin-bottom: 18px;
+  }
+  input[type=file] { display: none; }
+
+  /* Editor */
+  #editor[hidden] { display: none; }
+  .stage {
+    position: relative; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden;
+    background: #fff; box-shadow: 0 0 0 1px var(--border), 0 0 0 8px #2b2a27;
+    margin: 8px 8px 22px; touch-action: none; cursor: grab;
+  }
+  .stage:active { cursor: grabbing; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .stage .remove {
+    position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%;
+    border: 0; background: rgba(0, 0, 0, .6); color: #fff; font-size: 1.1rem; line-height: 1;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .hint { text-align: center; color: var(--muted); font-size: .8rem; margin: -10px 0 14px; }
+  .tools { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tools button {
+    flex: 1; padding: 8px 4px; font-size: .85rem; font-weight: 600; background: var(--chip);
+    color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .slider { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .slider span { font-size: .85rem; color: var(--muted); }
+  .slider input { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+
+
+  button.primary {
+    width: 100%; padding: 12px; font: inherit; font-weight: 600; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--bg); cursor: pointer;
+  }
+  button.secondary {
+    padding: 12px 16px; font: inherit; font-weight: 600; border-radius: 10px; cursor: pointer;
+    background: transparent; color: var(--text); border: 1px solid var(--border); white-space: nowrap;
+  }
+  button:disabled { opacity: .4; cursor: default; }
+  .status { min-height: 1.5em; margin: 14px 0 0; font-size: .95rem; text-align: center; }
+  .status.error { color: var(--error); }
+  .status.ok { color: var(--ok); }
+
+  /* Header */
+  .top { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 8px; }
+  .top .back {
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+    background: none; border: 0; font: inherit; font-size: .95rem; color: var(--text); cursor: pointer; padding: 8px 4px;
+  }
+  button.link { background: none; border: 0; padding: 4px; font: inherit; font-size: .85rem; color: var(--muted); cursor: pointer; text-decoration: underline; }
+
+  /* Wall + hanging frames */
+  .wall { display: flex; flex-direction: column; align-items: center; }
+  .hang { position: relative; width: 100%; padding-top: 12px; }
+  .frame {
+    position: relative; display: block; width: 100%; padding: 4.5%; border: 0; border-radius: 3px; cursor: pointer;
+    background: linear-gradient(145deg, #2b282c, var(--frame) 40%, #141215);
+    box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 12px 24px rgba(0,0,0,.12), 0 30px 60px rgba(0,0,0,.10);
+  }
+  .frame canvas, .frame .panel {
+    display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--panel);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), inset 0 2px 6px rgba(0,0,0,.25);
+  }
+  .frame .panel { display: flex; align-items: center; justify-content: center; color: #a19e97;
+    font: 400 1.5rem Georgia, serif; }
+  .wall .caption { margin: 18px 0 2px; font-size: .9rem; color: var(--muted); text-align: center; }
+  .wall .hint { margin: 0; font-size: .85rem; color: var(--muted); text-align: center; }
+  .wall .msg { min-height: 1.4em; margin: 6px 0 0; }
+  .next { display: flex; justify-content: center; gap: 9%; width: 100%; margin-top: 24px; }
+  .mini { width: 36%; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .mini .hang { padding-top: 0; }
+  .mini .frame { padding: 5%; box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 8px 16px rgba(0,0,0,.12); }
+  .mini .label { display: block; margin-top: 10px; font-size: .85rem; color: var(--muted); }
+  .wall .msg:empty { display: none; }
+  .wall .links { margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  button.pill {
+    padding: 10px 26px; font: inherit; font-size: .9rem; color: var(--text); background: #fff; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  button.pill:active { background: var(--chip); }
+  button.quiet { background: none; border: 0; padding: 4px 8px; font: inherit; font-size: .8rem; color: #a3a09a; cursor: pointer; }
+
+  /* Login: plaque under the frame */
+  .plaque {
+    width: min(100%, 320px); margin: 28px auto 0; padding: 18px; background: #fff; border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 8px 20px rgba(0,0,0,.06);
+  }
+  .plaque input[type=password] { margin-bottom: 12px; }
+  .a2hs { margin: 28px auto 0; max-width: 300px; font-size: .72rem; line-height: 1.4; color: #a3a09a; text-align: center; }
+
+  /* Upload options */
+  fieldset.modes { border: 0; padding: 0; margin: 4px 0 6px; }
+  fieldset.modes legend { font-size: .85rem; font-weight: 600; margin-bottom: 8px; }
+  .opt {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 8px; cursor: pointer; font-weight: 400; font-size: 1rem;
+  }
+  .opt:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .opt input { margin-top: 4px; accent-color: var(--accent); }
+  .opt b { display: block; font-weight: 600; }
+  .opt small { color: var(--muted); font-size: .85rem; }
+  .date-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 0 0 8px 34px; }
+  .date-row input[type=date] {
+    padding: 8px 10px; font: inherit; color: var(--text); background: transparent;
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; font-size: .95rem; margin: 0; cursor: pointer; }
+  .check input { accent-color: var(--accent); width: 18px; height: 18px; }
+
+  /* Queue page */
+  h2 { font-size: 1.05rem; margin: 24px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: .85rem; margin: -4px 0 10px; }
+  .current img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--chip); display: block; }
+  .current p { margin: 6px 0 0; font-size: .85rem; }
+  .list { list-style: none; padding: 0; margin: 0; }
+  .list li {
+    display: flex; align-items: center; gap: 10px; padding: 6px; border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 6px; background: var(--card);
+  }
+  .list li.dragging { opacity: .6; border-style: dashed; }
+  .list img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; background: var(--chip); flex: none; }
+  .list .num { width: 1.6em; text-align: right; color: var(--muted); font-size: .85rem; flex: none; }
+  .list .info { flex: 1; min-width: 0; font-size: .85rem; }
+  .handle { cursor: grab; touch-action: none; color: var(--muted); padding: 8px 2px; user-select: none; font-size: 1.1rem; }
+  .actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .actions button {
+    min-width: 36px; height: 36px; padding: 0 8px; font: inherit; font-size: .85rem; font-weight: 600;
+    background: var(--chip); color: var(--text); border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+  }
+  .actions button.del { color: var(--error); }
+  .actions { flex-wrap: nowrap; }
+  dialog#ask {
+    border: 0; border-radius: 16px; padding: 20px; width: calc(100% - 48px); max-width: 340px;
+    background: var(--card); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  }
+  dialog#ask::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog#ask p { margin: 0 0 18px; font-size: 1rem; }
+  dialog#ask .row { margin: 0; }
+  dialog#ask .row button { flex: 1; }
+  button.primary.danger { background: var(--error); color: #fff; }
+  button.add { width: 100%; margin-bottom: 10px; padding: 10px; border-style: dashed; }
+  @media (max-width: 480px) {
+    body { padding: 12px 8px; }
+    main { padding: 16px 14px; }
+    .list li { gap: 6px; }
+    .list img { width: 60px; height: 45px; }
+    .actions button { min-width: 34px; padding: 0 6px; }
+  }
+
+  /* ---------------- Typewriter theme (all pages): typewriter font, black text, sharp black-bordered buttons */
+  @font-face { font-family: "Typewriter Fallback"; src: url("/fonts/typewriter.ttf") format("truetype"); font-display: swap; }
+  :root {
+    --typewriter: "American Typewriter", "Typewriter Fallback", "Courier New", monospace;
+    --text: #000; --muted: #000; --accent: #000; --ok: #000; --line: #000;
+  }
+  body, input, button, select, textarea, h1, h2, label, legend { font-family: var(--typewriter); color: #000; }
+  h1 { font: 700 1.7rem/1.2 var(--typewriter); letter-spacing: .02em; }
+  h2 { font-weight: 400; letter-spacing: .02em; }
+  label, legend, .opt b { font-weight: 400; }
+  .status.error { color: var(--error); }
+
+  /* buttons: like typewriter keys / labels */
+  button.primary, button.secondary, button.pill, .tools button, .actions button, button.add {
+    border-radius: 0; font-weight: 400; letter-spacing: .03em; box-shadow: none;
+  }
+  button.primary { background: #000; color: #fff; border: 1px solid #000; }
+  button.secondary, button.pill, .tools button, .actions button, button.add {
+    background: #fff; color: #000; border: 1px solid var(--line);
+  }
+  button.add { border-style: dashed; }
+  button.pill { padding: 10px 28px; }
+  .actions button.del { color: #000; }
+  button.primary.danger { background: var(--error); border-color: var(--error); color: #fff; }
+  button.primary:active, button.secondary:active, button.pill:active, .tools button:active, .actions button:active {
+    transform: translateY(1px);
+  }
+  button:disabled { opacity: .3; }
+  button.quiet, button.link { color: #000; text-decoration: underline; text-underline-offset: 3px; }
+  .top .back { color: #000; }
+
+  /* inputs + boxes */
+  input[type=password], .date-row input[type=date] { border-radius: 0; border-color: var(--line); color: #000; }
+  .pick { border-radius: 0; border-color: var(--line); color: #000; }
+  .opt { border-radius: 0; border-color: #cfcdc7; }
+  .opt:has(input:checked) { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
+  .opt small { color: #000; }
+  .plaque { border-radius: 0; }
+  dialog#ask { border-radius: 0; border: 1px solid #000; }
+  .list li { border-radius: 0; }
+  /* square everything, delete as ✕, the last greys to black */
+  .stage { border-radius: 0; box-shadow: 0 0 0 1px #000, 0 0 0 8px var(--frame); }
+  .stage .remove { border-radius: 0; background: #000; }
+  .current img, .list img { border-radius: 0; }
+  fieldset.modes legend { font-weight: 400; }
+  .a2hs, .frame .panel { color: #000; }
+  .hint { color: #000; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid .tile { position: relative; aspect-ratio: 4 / 3; background: var(--chip); border: 1px solid #000; }
+  .grid .tile canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+  .grid .tile.edited::after { content: "✓"; position: absolute; left: 3px; bottom: 3px; width: 20px; height: 20px;
+    background: #fff; color: #000; font-size: .75rem; line-height: 20px; text-align: center; border: 1px solid #000; }
+  .grid .tile button {
+    position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; padding: 0; border: 0;
+    background: #000; color: #fff; font: inherit; font-size: .75rem; cursor: pointer;
+  }
+  #modes.multi .single-only { display: none; }
+  .queue-tools { display: flex; gap: 8px; margin-bottom: 10px; }
+  .queue-tools .add { flex: 1; margin-bottom: 0; }
+  .queue-tools #shuffle { padding: 10px 14px; white-space: nowrap; }
+  #multi .hint { position: static; margin: 10px 0 18px; text-align: left; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <button type="button" class="back" id="back" hidden>← Zrugg</button>
+    <h1>Wagli's Frame</h1>
+  </header>
+
+  <!-- Login: the wall with an empty frame and a small plaque -->
+  <section id="view-login" class="wall" hidden>
+    <div class="hang" style="width: min(100%, 440px)">
+      <div class="frame" style="cursor: default"><div class="panel">Hoi!</div></div>
+    </div>
+    <form id="loginForm" class="plaque">
+      <label for="password">Passwort</label>
+      <input type="password" id="password" autocomplete="current-password" required>
+      <button type="submit" class="primary">Iilogge</button>
+      <p class="status" id="loginStatus" role="status"></p>
+    </form>
+    <p class="a2hs" id="a2hs" hidden></p>
+  </section>
+
+  <!-- Wall: what's on the frame now, the next 2 nights below -->
+  <section id="view-wall" class="wall" hidden>
+    <div class="hang" style="width: min(100%, 440px)">
+      <button type="button" class="frame" id="mainFrame" aria-label="Neus Foto ufelade">
+        <canvas id="mainCanvas" width="1600" height="1200"></canvas>
+      </button>
+    </div>
+    <p class="caption" id="wallCaption"></p>
+    <p class="status msg" id="wallStatus" role="status"></p>
+
+    <div class="next" id="nextRow"></div>
+
+    <div class="links">
+      <button type="button" class="pill" id="toQueue">Warteschlange</button>
+      <button type="button" class="quiet" id="logout">Uslogge</button>
+    </div>
+  </section>
+
+  <!-- Upload -->
+  <section id="view-upload" hidden>
+    <p class="sub">Wähl es Foto us und schick es an Rahme.</p>
+    <form id="form">
+      <label class="pick" id="pick">Tipp da, zum es oder mehreri Fotos uswähle
+        <input type="file" id="file" accept="image/*" multiple>
+      </label>
+
+      <!-- Several photos: auto-cropped previews, all go to the front of the queue -->
+      <div id="multi" hidden>
+        <div class="grid" id="grid"></div>
+        <p class="hint" id="multiHint"></p>
+      </div>
+
+      <div id="editor" hidden>
+        <div class="stage" id="stage"><canvas id="canvas"></canvas>
+          <button type="button" class="remove" id="remove" title="Foto entferne" aria-label="Foto entferne">✕</button>
+        </div>
+        <p class="hint">Zieh zum Verschiebe · mit zwei Finger zoome</p>
+        <div class="tools">
+          <button type="button" id="rotL" title="Nach links drähe">↺ 90°</button>
+          <button type="button" id="rotR" title="Nach rechts drähe">↻ 90°</button>
+          <button type="button" id="reset" title="Alles zrugsetze">Zrugsetze</button>
+        </div>
+        <div class="slider"><span>Zoom</span><input type="range" id="zoom" min="0" max="1000" value="0"></div>
+        <div class="slider"><span>Rotiere</span><input type="range" id="tilt" min="-200" max="200" value="0"></div>
+      </div>
+
+      <div class="row" id="doneRow" hidden>
+        <button type="button" class="primary" id="done">Fertig</button>
+      </div>
+
+      <fieldset class="modes" id="modes" hidden>
+        <legend>Wänn söll's zeigt werde?</legend>
+        <label class="opt"><input type="radio" name="mode" value="queue" checked>
+          <span><b>I d Warteschlange</b><small>Wird denn morn azeigt.</small></span></label>
+        <label class="opt single-only"><input type="radio" name="mode" value="now">
+          <span><b>Jetzt zeige</b><small>Wird in 1–2 Minute uf em Rahme si.</small></span></label>
+        <label class="opt single-only"><input type="radio" name="mode" value="date">
+          <span><b>Amne bestimmte Datum</b><small>Zum Biispiel für en Geburtstag.</small></span></label>
+        <div class="date-row" id="dateRow" hidden>
+          <input type="date" id="date">
+          <button type="button" class="secondary" id="takenBtn" hidden></button>
+          <label class="check"><input type="checkbox" id="yearly"> Jedes Jahr widerhole</label>
+        </div>
+      </fieldset>
+
+      <div class="row" id="sendRow" hidden>
+        <button type="submit" class="primary" id="submit" disabled>Schicke</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </form>
+  </section>
+
+  <!-- Queue -->
+  <section id="view-queue" hidden>
+    <h2>Jetzt uf em Rahme</h2>
+    <div class="current">
+      <img id="currentImg" alt="">
+      <p id="currentInfo" class="muted"></p>
+    </div>
+
+    <h2>Warteschlange <span class="muted" id="queueCount"></span></h2>
+    <p class="muted small">S oberste Bild chunnt als nächschts dra.</p>
+    <div class="queue-tools">
+      <button type="button" class="secondary add" id="addQueue">+ Foto i d Warteschlange</button>
+      <button type="button" class="secondary" id="shuffle" title="Reihefolg zuefällig mische">⤮ Mische</button>
+    </div>
+    <ol class="list" id="queueList"></ol>
+    <p class="muted" id="queueEmpty" hidden>D Warteschlange isch leer.</p>
+
+    <h2>Planti Bilder</h2>
+    <button type="button" class="secondary add" id="addPlan">+ Foto plane</button>
+    <ul class="list" id="planList"></ul>
+    <p class="muted" id="planEmpty" hidden>Kei Bilder planet.</p>
+    <p class="status" id="queueStatus" role="status"></p>
+  </section>
+  <dialog id="ask">
+    <form method="dialog">
+      <p id="askText"></p>
+      <div class="row">
+        <button type="submit" class="secondary" value="cancel">Abbräche</button>
+        <button type="submit" class="primary danger" value="ok" id="askOk">Lösche</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script>
+  // ================================================================ shared
+  const $ = (id) => document.getElementById(id);
+  const OW = 1600, OH = 1200;
+  const MAX_SOURCE = 3200;  // downscale huge photos first (phones limit canvas memory)
+  const ZOOM_MAX = 6;       // relative to "fill"
+  let appState = null;
+
+  function setStatus(el, text, kind = "") { el.textContent = text; el.className = "status " + kind; }
+  const status = (text, kind) => setStatus($("status"), text, kind);
+
+  class AuthError extends Error {}
+  async function api(path, opts = {}) {
+    const res = await fetch(path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== "/api/login") { showLogin(); throw new AuthError(data.error); }
+    if (!res.ok) { const e = new Error(data.error || `Fehler (${res.status}).`); e.data = data; e.status = res.status; throw e; }
+    return data;
+  }
+  const jsonBody = (method, body) => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  // Our own confirmation dialog (the browser's confirm() shows the domain and "OK" in standard German).
+  function ask(text, okLabel = "Lösche", danger = true) {
+    const d = $("ask");
+    $("askText").textContent = text;
+    $("askOk").textContent = okLabel;
+    $("askOk").classList.toggle("danger", danger);
+    d.returnValue = "";
+    d.showModal();
+    return new Promise((resolve) => { d.onclose = () => resolve(d.returnValue === "ok"); });
+  }
+  $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) $("ask").close("cancel"); }); // tap outside
+
+  function fmtDate(iso) { const [y, m, d] = iso.split("-"); return `${+d}.${+m}.${y}`; }
+
+  // ================================================================ views + routing
+  // Views: login, wall (home), upload (#ufelade), queue (#warteschlange). Navigation goes through
+  // the URL hash, so the phone's back gesture works.
+  const VIEWS = ["login", "wall", "upload", "queue"];
+  const HASH = { wall: "", upload: "#ufelade", queue: "#warteschlange" };
+  let loggedIn = false;
+
+  function show(name) {
+    document.body.dataset.view = name;
+    for (const v of VIEWS) $("view-" + v).hidden = v !== name;
+    $("back").hidden = !(name === "upload" || name === "queue");
+    window.scrollTo(0, 0);
+    if (name === "wall") loadWall();
+    else setStatus($("wallStatus"), "");
+    if (name === "queue") loadQueue();
+    if (name === "upload" && src) render();
+  }
+  function showLogin() {
+    loggedIn = false;
+    show("login");
+    showHomeScreenHint();
+  }
+  function route() {
+    if (!loggedIn) return;
+    const h = location.hash;
+    show(h === HASH.upload ? "upload" : h === HASH.queue ? "queue" : "wall");
+  }
+  function go(name) {
+    const h = HASH[name];
+    if ((location.hash || "") === h) route();
+    else if (h) location.hash = h;
+    else { history.pushState(null, "", location.pathname); route(); }
+  }
+  window.addEventListener("hashchange", route);
+  $("back").onclick = () => { const to = returnToQueue && !$("view-upload").hidden ? "queue" : "wall"; returnToQueue = false; go(to); };
+
+  // Tiny "add to home screen" hint on the login page (not when already opened as an app).
+  function showHomeScreenHint() {
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    if (standalone) return;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    $("a2hs").textContent = ios
+      ? "Tipp: I Safari uf «Teile» und denn «Zum Home-Bildschirm», denn hesch Wagli's Frame wie en App."
+      : "Tipp: Im Browser-Menü «Zum Startbildschirm hinzufügen», denn hesch Wagli's Frame wie en App.";
+    $("a2hs").hidden = false;
+  }
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setStatus($("loginStatus"), "");
+    try {
+      await api("/api/login", jsonBody("POST", { password: $("password").value }));
+      $("password").value = "";
+      await start();
+    } catch (err) {
+      setStatus($("loginStatus"), err.message, "error");
+    }
+  });
+  $("logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); showLogin(); };
+
+  async function start() {
+    try {
+      appState = await api("/api/state");
+    } catch (err) {
+      if (!(err instanceof AuthError)) setStatus($("loginStatus"), err.message, "error");
+      return;
+    }
+    loggedIn = true;
+    $("date").min = appState.today;
+    route();
+  }
+
+  // ================================================================ E-Ink look
+  // Same steps as the Pi (pi/show_image.py): autocontrast 0.5 %, contrast ×1.2, colour ×1.4,
+  // then Floyd–Steinberg to the 6 measured ink colours. So the wall shows what the frame shows.
+  const INKS = [[34, 26, 35], [255, 255, 255], [255, 250, 14], [155, 37, 20], [37, 74, 188], [74, 100, 87]];
+  const einkCache = new Map();
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error("Bild nöd glade."));
+      im.src = url;
+    });
+  }
+
+  function enhance(d) {
+    const n = d.length / 4, clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+    const lum = (i) => Math.round((d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000);
+    // autocontrast on luminance, same mapping for all channels
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 4) hist[lum(i)]++;
+    const cut = n * 0.005;
+    let lo = 0, hi = 255, acc = 0;
+    for (; lo < 255; lo++) { acc += hist[lo]; if (acc > cut) break; }
+    for (acc = 0; hi > 0; hi--) { acc += hist[hi]; if (acc > cut) break; }
+    if (hi > lo) {
+      const k = 255 / (hi - lo);
+      for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = clamp(Math.round((d[i + c] - lo) * k));
+    }
+    // contrast ×1.2 around the mean luminance
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += lum(i);
+    const mean = Math.round(sum / n);
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = clamp(Math.round(mean + (d[i + c] - mean) * 1.2));
+    // colour ×1.4 (away from each pixel's grey)
+    for (let i = 0; i < d.length; i += 4) {
+      const l = lum(i);
+      for (let c = 0; c < 3; c++) d[i + c] = clamp(Math.round(l + (d[i + c] - l) * 1.4));
+    }
+  }
+
+  function dither(d, w, h) {
+    const buf = new Float32Array(w * h * 3);
+    for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { buf[j] = d[i]; buf[j + 1] = d[i + 1]; buf[j + 2] = d[i + 2]; }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const j = (y * w + x) * 3;
+        const r = Math.min(255, Math.max(0, buf[j])), g = Math.min(255, Math.max(0, buf[j + 1])), b = Math.min(255, Math.max(0, buf[j + 2]));
+        let best = 0, bd = Infinity;
+        for (let k = 0; k < 6; k++) {
+          const ink = INKS[k], dr = r - ink[0], dg = g - ink[1], db = b - ink[2];
+          const dist = dr * dr + dg * dg + db * db;
+          if (dist < bd) { bd = dist; best = k; }
+        }
+        const ink = INKS[best], er = r - ink[0], eg = g - ink[1], eb = b - ink[2];
+        const o = (y * w + x) * 4;
+        d[o] = ink[0]; d[o + 1] = ink[1]; d[o + 2] = ink[2]; d[o + 3] = 255;
+        const spread = (dx, dy, f) => {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || xx >= w || yy >= h) return;
+          const t = (yy * w + xx) * 3;
+          buf[t] += er * f; buf[t + 1] += eg * f; buf[t + 2] += eb * f;
+        };
+        spread(1, 0, 7 / 16); spread(-1, 1, 3 / 16); spread(0, 1, 5 / 16); spread(1, 1, 1 / 16);
+      }
+    }
+  }
+
+  // Draw `url` E-Ink style into `target` canvas (cover-cropped to 4:3, like the Pi does).
+  async function drawEink(target, url) {
+    let c = einkCache.get(url + "|" + target.width);
+    if (!c) {
+      const im = await loadImage(url);
+      const w = target.width, h = target.height;
+      c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const cx = c.getContext("2d", { willReadFrequently: true });
+      const s = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+      const dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+      cx.imageSmoothingQuality = "high";
+      cx.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      const data = cx.getImageData(0, 0, w, h);
+      enhance(data.data);
+      dither(data.data, w, h);
+      cx.putImageData(data, 0, 0);
+      einkCache.set(url + "|" + target.width, c);
+    }
+    const tc = target.getContext("2d");
+    tc.drawImage(c, 0, 0);
+  }
+
+  // ================================================================ wall
+  const imgUrl = (id) => `/img/${encodeURIComponent(id)}`;
+
+  function hangingMini(item, i) {
+    const b = el("button", { type: "button", className: "mini", onclick: () => go("queue") });
+    b.innerHTML = `<div class="hang"><div class="frame"><canvas width="400" height="300"></canvas></div></div>`;
+    b.append(el("span", { className: "label", textContent: i === 0 ? "Morn" : "Übermorn" }));
+    drawEink(b.querySelector("canvas"), imgUrl(item.id) + "?thumb=1").catch(() => {});
+    return b;
+  }
+
+  async function loadWall() {
+    try {
+      appState = await api("/api/state");
+    } catch (err) {
+      if (!(err instanceof AuthError)) setStatus($("wallStatus"), err.message, "error");
+      return;
+    }
+    const cur = appState.current;
+    const mc = $("mainCanvas");
+    mc.getContext("2d").clearRect(0, 0, mc.width, mc.height);
+    if (cur) {
+      const since = new Date(cur.since);
+      const isToday = since.toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" }) === appState.today;
+      const t = since.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" });
+      const when = isToday ? `sit hüt, ${t}` : `sit ${since.toLocaleDateString("de-CH", { day: "numeric", month: "numeric", timeZone: "Europe/Zurich" })}, ${t}`;
+      const what = cur.source === "now" ? "Vo Hand azeigt" : cur.source === "date" ? "Planets Bild" : "Us de Warteschlange";
+      const years = cur.taken ? +appState.today.slice(0, 4) - +cur.taken.slice(0, 4) : 0;
+      $("wallCaption").textContent = cur.taken && years > 0 && cur.taken.slice(5) === appState.today.slice(5)
+        ? `Hüt vor ${years} Jahr ufgnoh`
+        : `${what} · ${when}`;
+      drawEink(mc, imgUrl(cur.id)).catch(() => {});
+    } else {
+      $("wallCaption").textContent = "No kes Bild uf em Rahme.";
+    }
+    const up = appState.upcoming || [];
+    $("nextRow").replaceChildren(...up.map(hangingMini));
+  }
+
+  // Tap the photo → upload, photo picker opens right away (inside the tap = user gesture).
+  $("mainFrame").onclick = () => {
+    returnToQueue = false;
+    resetUpload();
+    setStatus($("status"), "");
+    go("upload");
+    $("file").click();
+  };
+  $("toQueue").onclick = () => go("queue");
+
+  // ================================================================ editor
+  const canvas = $("canvas"), ctx = canvas.getContext("2d");
+  let src = null;
+  // View state: offset of the photo centre from the frame centre (panel px), zoom relative to
+  // "fill", quarter turns, fine tilt in degrees.
+  const view = { x: 0, y: 0, zoom: 1, quarter: 0, tilt: 0 };
+
+  // ---------- geometry ----------
+  function rotatedSize() {
+    const odd = view.quarter % 2 === 1;
+    return odd ? [src.height, src.width] : [src.width, src.height];
+  }
+  function fillScale() { const [w, h] = rotatedSize(); return Math.max(OW / w, OH / h); }
+  function angle() { return ((view.quarter * 90 + view.tilt) * Math.PI) / 180; }
+
+  // The photo must always cover the whole frame (no white corners), also when tilted.
+  // Smallest zoom at which the rotated photo still covers the frame:
+  function zoomMin() {
+    const c = Math.abs(Math.cos(angle())), s = Math.abs(Math.sin(angle()));
+    // +2 px: keep a 1 px safety margin so edge smoothing never shows a white hairline.
+    const need = Math.max(((OW + 2) * c + (OH + 2) * s) / src.width, ((OW + 2) * s + (OH + 2) * c) / src.height);
+    return need / fillScale();
+  }
+  // Clamp zoom and offset so every frame corner stays inside the photo. In the photo's own
+  // (rotated) coordinates the allowed offsets form a simple box, so we clamp there.
+  function constrain() {
+    view.zoom = Math.min(ZOOM_MAX, Math.max(view.zoom, zoomMin()));
+    const a = angle(), cos = Math.cos(a), sin = Math.sin(a);
+    const k = fillScale() * view.zoom, hw = (src.width * k) / 2 - 1, hh = (src.height * k) / 2 - 1;
+    // Frame corners (relative to frame centre) in photo coordinates.
+    const xs = [], ys = [];
+    for (const [px, py] of [[-OW / 2, -OH / 2], [OW / 2, -OH / 2], [OW / 2, OH / 2], [-OW / 2, OH / 2]]) {
+      xs.push(px * cos + py * sin);
+      ys.push(-px * sin + py * cos);
+    }
+    let u = view.x * cos + view.y * sin, v = -view.x * sin + view.y * cos;
+    u = Math.min(Math.min(...xs) + hw, Math.max(Math.max(...xs) - hw, u));
+    v = Math.min(Math.min(...ys) + hh, Math.max(Math.max(...ys) - hh, v));
+    view.x = u * cos - v * sin;
+    view.y = u * sin + v * cos;
+  }
+
+  function draw(c, scale) {
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.fillStyle = "#fff";
+    c.fillRect(0, 0, OW, OH);
+    if (!src) return;
+    c.translate(OW / 2 + view.x, OH / 2 + view.y);
+    c.rotate(angle());
+    const s = fillScale() * view.zoom;
+    c.scale(s, s);
+    c.imageSmoothingQuality = "high";
+    c.drawImage(src, -src.width / 2, -src.height / 2);
+  }
+
+  let queued = false;
+  function render() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const w = Math.min(OW, Math.round(canvas.clientWidth * (window.devicePixelRatio || 1)));
+      if (canvas.width !== w) { canvas.width = w; canvas.height = Math.round(w * OH / OW); }
+      if (src) constrain();
+      draw(ctx, w / OW);
+      if (src) syncSliders();
+    });
+  }
+  window.addEventListener("resize", render);
+
+  // Zoom slider uses a log scale between zoomMin and ZOOM_MAX.
+  function zoomToSlider(z) {
+    const a = Math.log(zoomMin()), b = Math.log(ZOOM_MAX);
+    return Math.round(((Math.log(z) - a) / (b - a)) * 1000);
+  }
+  function sliderToZoom(v) {
+    const a = Math.log(zoomMin()), b = Math.log(ZOOM_MAX);
+    return Math.exp(a + (v / 1000) * (b - a));
+  }
+  function syncSliders() {
+    $("zoom").value = zoomToSlider(view.zoom);
+    $("tilt").value = Math.round(view.tilt * 10);
+  }
+
+  // Zoom by `factor` keeping the point (px, py) — panel px relative to frame centre — in place.
+  function zoomAt(factor, px = 0, py = 0) {
+    const z = Math.min(ZOOM_MAX, Math.max(zoomMin(), view.zoom * factor));
+    const f = z / view.zoom;
+    view.x = px + (view.x - px) * f;
+    view.y = py + (view.y - py) * f;
+    view.zoom = z;
+    constrain();
+    render();
+  }
+
+  // ---------- gestures ----------
+  const pointers = new Map();
+  let last = null; // previous gesture snapshot: {cx, cy, dist}
+
+  function toPanel(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    return [((clientX - r.left) / r.width - 0.5) * OW, ((clientY - r.top) / r.height - 0.5) * OH];
+  }
+  function snapshot() {
+    const pts = [...pointers.values()].map((p) => toPanel(p.x, p.y));
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    const dist = pts.length > 1 ? Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) : 0;
+    return { cx, cy, dist, n: pts.length };
+  }
+
+  const stage = $("stage");
+  stage.addEventListener("pointerdown", (e) => {
+    if (!src) return;
+    stage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    last = snapshot();
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const now = snapshot();
+    if (last && now.n === last.n) {
+      view.x += now.cx - last.cx;
+      view.y += now.cy - last.cy;
+      if (now.n > 1 && last.dist > 0) zoomAt(now.dist / last.dist, now.cx, now.cy);
+      constrain();
+      render();
+    }
+    last = now;
+  });
+  const lift = (e) => { pointers.delete(e.pointerId); last = pointers.size ? snapshot() : null; };
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
+  stage.addEventListener("wheel", (e) => {
+    if (!src) return;
+    e.preventDefault();
+    const [px, py] = toPanel(e.clientX, e.clientY);
+    zoomAt(Math.exp(-e.deltaY * 0.002), px, py);
+  }, { passive: false });
+
+  // ---------- tools ----------
+  function rotate(dir) {
+    view.quarter = (view.quarter + dir + 4) % 4;
+    view.x = 0; view.y = 0;
+    constrain();
+    render();
+  }
+  $("rotL").onclick = () => rotate(-1);
+  $("rotR").onclick = () => rotate(1);
+  $("reset").onclick = () => { Object.assign(view, { x: 0, y: 0, zoom: 1, tilt: 0 }); render(); };
+  $("zoom").oninput = (e) => { zoomAt(sliderToZoom(+e.target.value) / view.zoom); };
+  $("tilt").oninput = (e) => { view.tilt = +e.target.value / 10; constrain(); render(); };
+  $("tilt").ondblclick = () => { view.tilt = 0; render(); };
+
+  // ---------- capture date (EXIF DateTimeOriginal) ----------
+  // The exported JPEG has no EXIF, so the day is read here and sent along as "taken".
+  let takenDate = null;
+  async function exifDate(file) {
+    try {
+      const v = new DataView(await file.slice(0, 512 * 1024).arrayBuffer());
+      if (v.getUint16(0) !== 0xffd8) return null;
+      for (let o = 2; o + 10 < v.byteLength; ) {
+        const marker = v.getUint16(o);
+        if ((marker & 0xff00) !== 0xff00 || marker === 0xffda) break;
+        if (marker === 0xffe1 && v.getUint32(o + 4) === 0x45786966) return tiffDate(v, o + 10);
+        o += 2 + v.getUint16(o + 2);
+      }
+    } catch {}
+    return null;
+  }
+  function tiffDate(v, t) {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = (p) => v.getUint16(t + p, le), u32 = (p) => v.getUint32(t + p, le);
+    const ifd = (p) => {
+      const tags = {};
+      for (let i = 0, n = u16(p); i < n; i++) { const e = p + 2 + i * 12; tags[u16(e)] = { type: u16(e + 2), count: u32(e + 4), at: e + 8 }; }
+      return tags;
+    };
+    const str = (tag) => {
+      if (!tag || tag.type !== 2) return null;
+      const p = tag.count > 4 ? u32(tag.at) : tag.at;
+      let s = "";
+      for (let i = 0; i < Math.min(tag.count, 19); i++) s += String.fromCharCode(v.getUint8(t + p + i));
+      return s;
+    };
+    const ifd0 = ifd(u32(4));
+    let d = null;
+    if (ifd0[0x8769]) { const ex = ifd(u32(ifd0[0x8769].at)); d = str(ex[0x9003]) || str(ex[0x9004]); }
+    d = d || str(ifd0[0x0132]);
+    const m = d && /^(\d{4}):(\d{2}):(\d{2})/.exec(d);
+    if (!m || +m[1] < 1900 || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return null;
+    const iso = `${m[1]}-${m[2]}-${m[3]}`;
+    return iso <= todayIso() ? iso : null;
+  }
+  const todayIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+  // Next time the capture day comes round (today counts); 29 Feb → 28 Feb in other years.
+  function nextAnniversary(iso) {
+    const today = todayIso();
+    const fix = (y) => { let md = iso.slice(5); if (md === "02-29" && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0))) md = "02-28"; return `${y}-${md}`; };
+    const y = +today.slice(0, 4);
+    return fix(y) >= today ? fix(y) : fix(y + 1);
+  }
+  $("takenBtn").onclick = () => {
+    if (!takenDate) return;
+    $("date").value = nextAnniversary(takenDate);
+    $("yearly").checked = true;
+  };
+
+  // ---------- loading ----------
+  async function loadSource(file) {
+    const bmp = await createImageBitmap(file); // applies EXIF orientation
+    const k = Math.min(1, MAX_SOURCE / Math.max(bmp.width, bmp.height));
+    if (k === 1) return bmp;
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
+    const cc = c.getContext("2d");
+    cc.imageSmoothingQuality = "high";
+    cc.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    return c;
+  }
+
+  $("file").addEventListener("change", async () => {
+    const files = [...$("file").files];
+    if (files.length > 1) return startBatch(files);
+    const file = files[0];
+    if (!file) return;
+    status("Lade…");
+    try {
+      src = await loadSource(file);
+    } catch {
+      status("Das Bildformat cha din Browser nöd läse. Probier es JPEG oder PNG.", "error");
+      return;
+    }
+    takenDate = await exifDate(file);
+    $("takenBtn").hidden = !takenDate;
+    if (takenDate) $("takenBtn").textContent = `Am Ufnahmetag (${fmtDate(takenDate)})`;
+    Object.assign(view, { x: 0, y: 0, zoom: 1, quarter: 0, tilt: 0 });
+    showPhoto(true);
+    status("");
+    render();
+  });
+
+  // Photo chosen → editor, options and send button; no photo → just the picker.
+  function showPhoto(on) {
+    $("pick").hidden = on;
+    $("editor").hidden = !on;
+    $("modes").hidden = !on;
+    $("sendRow").hidden = !on;
+    $("submit").disabled = !on;
+  }
+  // Back to the starting state: empty photo box, default option.
+  function resetUpload() {
+    editing = null;
+    $("doneRow").hidden = true;
+    batch = [];
+    setMulti(false);
+    $("file").multiple = true;
+    src = null;
+    takenDate = null;
+    $("takenBtn").hidden = true;
+    $("file").value = "";
+    showPhoto(false);
+    setMode("queue");
+    $("date").value = "";
+    $("yearly").checked = false;
+  }
+
+  // ✕ on the photo: remove it and go back to the picker. Stop the pointerdown so the
+  // stage's drag handling doesn't capture the pointer and swallow the click.
+  $("remove").addEventListener("pointerdown", (e) => e.stopPropagation());
+  $("remove").onclick = () => {
+    if (editing) {
+      const item = editing;
+      finishEdit(false);
+      batch = batch.filter((b) => b !== item);
+      item.tile.remove();
+      updateBatch();
+      return;
+    }
+    src = null;
+    takenDate = null;
+    $("takenBtn").hidden = true;
+    $("file").value = "";
+    showPhoto(false);
+    status("");
+  };
+
+
+  function exportCanvas(w, h) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    draw(c.getContext("2d"), w / OW);
+    return c;
+  }
+  const toJpeg = (c, q) => new Promise((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error("S Bild het nöd chöne gspeicheret werde."))), "image/jpeg", q));
+
+  // ================================================================ several photos at once
+  // Picked together → no editor: each photo is centre-cropped like the editor's start view and
+  // all of them go to the front of the queue, in the order they were picked.
+  const BATCH_MAX = 20;
+  let batch = []; // [{ file, taken, tile }]
+
+  function setMulti(on) {
+    $("multi").hidden = !on;
+    $("modes").classList.toggle("multi", on);
+    if (!on) { $("grid").replaceChildren(); $("submit").textContent = "Schicke"; }
+  }
+  function updateBatch() {
+    if (!batch.length) { resetUpload(); status(""); return; }
+    $("submit").textContent = `Schicke (${batch.length} ${batch.length === 1 ? "Bild" : "Bilder"})`;
+  }
+  // Decode one photo, crop it like the editor's start view, render the given sizes.
+  async function autoCrop(file, sizes, saved = null) {
+    const s = await loadSource(file);
+    src = s;
+    Object.assign(view, { x: 0, y: 0, zoom: 1, quarter: 0, tilt: 0 }, saved || {});
+    constrain();
+    const out = sizes.map(([w, h]) => exportCanvas(w, h));
+    src = null;
+    if (s.close) s.close(); else s.width = 0;
+    return out;
+  }
+  async function startBatch(files) {
+    let note = "";
+    if (files.length > BATCH_MAX) { files = files.slice(0, BATCH_MAX); note = `Maximal ${BATCH_MAX} Bilder uf eimal – di erschte ${BATCH_MAX} sind gno.`; }
+    batch = [];
+    src = null;
+    $("pick").hidden = true;
+    $("editor").hidden = true;
+    setMulti(true);
+    setMode("queue");
+    $("modes").hidden = false;
+    $("sendRow").hidden = false;
+    $("submit").disabled = true;
+    $("multiHint").textContent = "Tipp uf es Bild zum's apasse. Si werded i dere Reihefolg vorne i d Warteschlange gstellt.";
+    let bad = 0;
+    for (let i = 0; i < files.length; i++) {
+      status(`Lade… ${i + 1} vo ${files.length}`);
+      try {
+        const [c] = await autoCrop(files[i], [[400, 300]]);
+        const item = { file: files[i], taken: await exifDate(files[i]) };
+        const x = el("button", { type: "button", textContent: "✕", title: "Entferne" });
+        x.onclick = () => { batch = batch.filter((b) => b !== item); item.tile.remove(); updateBatch(); };
+        item.tile = el("div", { className: "tile" });
+        c.onclick = () => editItem(item);
+        item.tile.append(c, x);
+        $("grid").append(item.tile);
+        batch.push(item);
+      } catch { bad++; }
+    }
+    if (bad) note = [note, `${bad} Bild${bad === 1 ? "" : "er"} het din Browser nöd chöne läse.`].filter(Boolean).join(" ");
+    status(note, note ? "error" : "");
+    $("submit").disabled = false;
+    updateBatch();
+  }
+  // Tap a preview → the normal editor for that photo; "Fertig" keeps the crop and goes back.
+  let editing = null;
+  async function editItem(item) {
+    status("Lade…");
+    try {
+      src = await loadSource(item.file);
+    } catch {
+      status("Das Bild cha din Browser nöd läse.", "error");
+      return;
+    }
+    editing = item;
+    Object.assign(view, { x: 0, y: 0, zoom: 1, quarter: 0, tilt: 0 }, item.view || {});
+    constrain();
+    $("multi").hidden = true;
+    $("modes").hidden = true;
+    $("sendRow").hidden = true;
+    $("editor").hidden = false;
+    $("doneRow").hidden = false;
+    status("");
+    render();
+    scrollTo(0, 0);
+  }
+  function finishEdit(keep) {
+    const item = editing;
+    if (keep) {
+      item.view = { ...view };
+      const c = exportCanvas(400, 300);
+      c.onclick = () => editItem(item);
+      item.tile.querySelector("canvas").replaceWith(c);
+      item.tile.classList.add("edited");
+    }
+    if (src && src.close) src.close();
+    src = null;
+    editing = null;
+    $("editor").hidden = true;
+    $("doneRow").hidden = true;
+    $("multi").hidden = false;
+    $("modes").hidden = false;
+    $("sendRow").hidden = false;
+  }
+  $("done").onclick = () => editing && finishEdit(true);
+
+  async function sendBatch() {
+    $("submit").disabled = true;
+    try {
+      const st = await api("/api/state");
+      const free = st.limit - st.queue.length;
+      if (batch.length > free) {
+        status(free > 0 ? `Es hät nur no Platz für ${free} Bilder i de Warteschlange.` : "D Warteschlange isch voll.", "error");
+        return;
+      }
+      // Each upload goes to the very front, so send the last one first to keep the picked order.
+      let ok = 0, failed = 0;
+      const items = [...batch].reverse();
+      for (let i = 0; i < items.length; i++) {
+        status(`Lad ufe… ${i + 1} vo ${items.length}`);
+        try {
+          const [full, small] = await autoCrop(items[i].file, [[OW, OH], [400, 300]], items[i].view);
+          const body = new FormData();
+          body.append("image", await toJpeg(full, 0.92), "photo.jpg");
+          body.append("thumb", await toJpeg(small, 0.8), "thumb.jpg");
+          body.append("mode", "queue");
+          if (items[i].taken) body.append("taken", items[i].taken);
+          await api("/api/upload", { method: "POST", body });
+          full.width = 0;
+          ok++;
+        } catch (err) {
+          if (err instanceof AuthError) return;
+          failed++;
+        }
+      }
+      const msg = `${ok} ${ok === 1 ? "Bild" : "Bilder"} i d Warteschlange gschickt.` +
+        (failed ? ` ${failed} het nöd funktioniert.` : "");
+      resetUpload();
+      if (returnToQueue) { returnToQueue = false; go("queue"); qs(msg, failed ? "error" : "ok"); }
+      else { go("wall"); setStatus($("wallStatus"), msg, failed ? "error" : "ok"); }
+    } catch (err) {
+      if (!(err instanceof AuthError)) status(err.message, "error");
+    } finally {
+      $("submit").disabled = false;
+    }
+  }
+
+  // ================================================================ upload
+  const mode = () => document.querySelector('input[name="mode"]:checked').value;
+  function setMode(m) {
+    document.querySelector(`input[name="mode"][value="${m}"]`).checked = true;
+    $("dateRow").hidden = m !== "date";
+  }
+
+  // "+" buttons on the queue page: jump to the upload tab with the option preselected and open
+  // the photo picker right away (must happen inside the click handler). After sending, go back.
+  let returnToQueue = false;
+  function addFromQueuePage(m) {
+    resetUpload();
+    setMode(m);
+    $("file").multiple = m === "queue"; // several at once only for the queue
+    returnToQueue = true;
+    go("upload");
+    $("file").click();
+  }
+  $("addQueue").onclick = () => addFromQueuePage("queue");
+  $("addPlan").onclick = () => addFromQueuePage("date");
+  document.querySelectorAll('input[name="mode"]').forEach((r) =>
+    r.addEventListener("change", () => { $("dateRow").hidden = mode() !== "date"; }));
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (batch.length) return sendBatch();
+    if (!src) return;
+    const m = mode();
+    if (m === "date" && !$("date").value) { status("Bitte wähl es Datum.", "error"); return; }
+    $("submit").disabled = true;
+    status("Lad ufe…");
+    try {
+      const body = new FormData();
+      body.append("image", await toJpeg(exportCanvas(OW, OH), 0.92), "photo.jpg");
+      body.append("thumb", await toJpeg(exportCanvas(400, 300), 0.8), "thumb.jpg");
+      body.append("mode", m);
+      if (takenDate) body.append("taken", takenDate);
+      if (m === "date") {
+        body.append("date", $("date").value);
+        body.append("yearly", $("yearly").checked ? "1" : "0");
+      }
+      let res;
+      try {
+        res = await api("/api/upload", { method: "POST", body });
+      } catch (err) {
+        if (!err.data?.conflict || !(await ask(err.message + " Wotsch es ersetze?", "Ersetze", false))) throw err;
+        body.append("replace", "1");
+        res = await api("/api/upload", { method: "POST", body });
+      }
+      const msg = res.shownNow ? "Gschickt! Es isch innert 1–2 Minute uf em Rahme."
+        : m === "queue" ? "Gschickt! Es chunnt i de nächschte Nacht dra."
+        : `Planet für de ${fmtDate($("date").value)}${$("yearly").checked ? ", jedes Jahr" : ""}.`;
+      resetUpload();
+      if (returnToQueue) {
+        returnToQueue = false;
+        go("queue");
+        qs(msg, "ok");
+      } else {
+        go("wall");
+        setStatus($("wallStatus"), msg, "ok");
+      }
+    } catch (err) {
+      if (!(err instanceof AuthError)) status(err.message, "error");
+    } finally {
+      $("submit").disabled = false;
+    }
+  });
+
+  // ================================================================ queue page
+  const qs = (text, kind) => setStatus($("queueStatus"), text, kind);
+  const thumb = (id) => `/img/${encodeURIComponent(id)}?thumb=1`;
+
+  async function loadQueue() {
+    try {
+      appState = await api("/api/state");
+    } catch (err) {
+      if (!(err instanceof AuthError)) qs(err.message, "error");
+      return;
+    }
+    renderQueue();
+  }
+
+  function renderQueue() {
+    const s = appState;
+    $("shuffle").hidden = s.queue.length < 2;
+    const cur = s.current;
+    $("currentImg").src = cur ? `/img/${encodeURIComponent(cur.id)}` : "";
+    $("currentImg").hidden = !cur;
+    const since = cur ? new Date(cur.since).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" }) : "";
+    $("currentInfo").textContent = !cur ? "Es isch no kei Bild uf em Rahme."
+      : cur.source === "now" ? `Vo Hand azeigt am ${since}.`
+      : cur.source === "date" ? "Planets Bild für hüt."
+      : `Us de Warteschlange, sit ${since}.`;
+
+    $("queueCount").textContent = `(${s.queue.length} / ${s.limit})`;
+    $("queueEmpty").hidden = s.queue.length > 0;
+    $("queueList").replaceChildren(...s.queue.map((id, i) => queueItem(id, i)));
+
+    $("planEmpty").hidden = s.plans.length > 0;
+    $("planList").replaceChildren(...s.plans.map(planItem));
+  }
+
+  function el(tag, props = {}, children = []) {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children);
+    return e;
+  }
+
+  function queueItem(id, i) {
+    const n = appState.queue.length;
+    const li = el("li", {}, [
+      el("span", { className: "handle", textContent: "⋮⋮", title: "Zieh zum Verschiebe" }),
+      el("span", { className: "num", textContent: i + 1 }),
+      el("img", { src: thumb(id), loading: "lazy", alt: "" }),
+      el("span", { className: "info" }),
+      el("div", { className: "actions" }, [
+        el("button", { type: "button", textContent: "↑", title: "Ufe", disabled: i === 0, onclick: () => move(i, i - 1) }),
+        el("button", { type: "button", textContent: "↓", title: "Abe", disabled: i === n - 1, onclick: () => move(i, i + 1) }),
+        el("button", { type: "button", textContent: "Zeige", title: "Jetzt zeige", onclick: () => showNow(id) }),
+        el("button", { type: "button", className: "del", textContent: "✕", title: "Lösche", onclick: () => removeFromQueue(id) }),
+      ]),
+    ]);
+    li.dataset.id = id;
+    li.querySelector(".handle").addEventListener("pointerdown", (e) => startDrag(e, li));
+    return li;
+  }
+
+  function planItem(p) {
+    const when = p.yearly ? `${fmtDate(p.date).replace(/\d+$/, "")} · jedes Jahr` : fmtDate(p.date);
+    return el("li", {}, [
+      el("img", { src: thumb(p.image_id), loading: "lazy", alt: "" }),
+      el("span", { className: "info" }, [el("b", { textContent: when }),
+        ...(p.yearly ? [el("br"), el("span", { className: "muted", textContent: `Nächschts Mal: ${fmtDate(p.next)}` })] : [])]),
+      el("div", { className: "actions" }, [
+        el("button", { type: "button", textContent: "Zeige", title: "Jetzt zeige", onclick: () => showNow(p.image_id) }),
+        el("button", { type: "button", className: "del", textContent: "✕", title: "Lösche", onclick: () => removePlan(p) }),
+      ]),
+    ]);
+  }
+
+  // Shuffle the whole queue once (Fisher–Yates), after asking.
+  $("shuffle").onclick = async () => {
+    if (!(await ask("D Warteschlange zuefällig mische?", "Mische", false))) return;
+    const ids = [...appState.queue];
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    await saveOrder(ids);
+    qs("Gmischt.", "ok");
+  };
+
+  async function saveOrder(ids) {
+    const before = appState.queue;
+    appState.queue = ids;
+    renderQueue();
+    try {
+      await api("/api/queue", jsonBody("PUT", { ids }));
+      qs("");
+    } catch (err) {
+      appState.queue = before;
+      renderQueue();
+      if (!(err instanceof AuthError)) qs(err.message, "error");
+    }
+  }
+
+  function move(from, to) {
+    const ids = [...appState.queue];
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    saveOrder(ids);
+  }
+
+  // Drag by the handle: the item follows the pointer through the list. Listeners sit on the
+  // document because moving the element in the DOM would drop a pointer capture.
+  function startDrag(e, li) {
+    e.preventDefault();
+    const list = $("queueList");
+    const pid = e.pointerId;
+    li.classList.add("dragging");
+    const onMove = (ev) => {
+      if (ev.pointerId !== pid) return;
+      ev.preventDefault();
+      const others = [...list.children].filter((c) => c !== li);
+      const before = others.find((c) => { const r = c.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; }) || null;
+      if (li.nextElementSibling !== before) list.insertBefore(li, before);
+    };
+    const onUp = (ev) => {
+      if (ev.pointerId !== pid) return;
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
+      li.classList.remove("dragging");
+      const ids = [...list.children].map((c) => c.dataset.id);
+      if (ids.join() !== appState.queue.join()) saveOrder(ids);
+      else renderQueue();
+    };
+    document.addEventListener("pointermove", onMove, { passive: false });
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onUp);
+  }
+
+  async function showNow(id) {
+    try {
+      await api("/api/show", jsonBody("POST", { id }));
+      qs("Isch innert 1–2 Minute uf em Rahme.", "ok");
+      await loadQueue();
+    } catch (err) {
+      if (!(err instanceof AuthError)) qs(err.message, "error");
+    }
+  }
+
+  async function removeFromQueue(id) {
+    const onFrame = appState.current?.id === id;
+    if (!(await ask("Das Bild würklich us de Warteschlange lösche?" + (onFrame ? " Es blibt uf em Rahme bis zum nächschte Wächsel." : "")))) return;
+    try {
+      await api(`/api/queue/${encodeURIComponent(id)}`, { method: "DELETE" });
+      qs("Glöscht.", "ok");
+      await loadQueue();
+    } catch (err) {
+      if (!(err instanceof AuthError)) qs(err.message, "error");
+    }
+  }
+
+  async function removePlan(p) {
+    if (!(await ask(`Das planti Bild (${p.yearly ? "jedes Jahr am " + fmtDate(p.date).replace(/\d+$/, "") : fmtDate(p.date)}) würklich lösche?`))) return;
+    try {
+      await api(`/api/plans/${p.id}`, { method: "DELETE" });
+      qs("Glöscht.", "ok");
+      await loadQueue();
+    } catch (err) {
+      if (!(err instanceof AuthError)) qs(err.message, "error");
+    }
+  }
+
+  start();
+</script>
+</body>
+</html>
