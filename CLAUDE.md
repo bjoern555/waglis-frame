@@ -1,6 +1,6 @@
 # waglis-frame ("Wagli's Frame")
 
-Local folder: `~/Development/waglis-frame` (moved from `~/inky-frame` on 2026-12-20). **Live URL: https://frame.wagli.workers.dev** (since 2026-12-20: Worker renamed to `frame`, account workers.dev subdomain changed to `wagli` by the user in the dashboard; the old `inky-frame` Worker and URL are deleted). Still named `inky-frame` on purpose: the D1 database, the Pi hostname `inky-frame.local`, the Pi folder `~/inky-frame` and the service `inky-frame`.
+Local folder: `~/Development/waglis-frame` (moved from `~/inky-frame` on 2026-12-20). **Live URL: https://frame.wagli.workers.dev** (since 2026-12-20: Worker renamed to `frame`, account workers.dev subdomain changed to `wagli` by the user in the dashboard; the old `inky-frame` Worker and URL are deleted). **GitHub (public):** https://github.com/bjoern555/waglis-frame. This repo commits with the GitHub noreply email (local git config), so the private email stays hidden; secrets (`pi/frame.env`, `worker/.dev.vars`) are gitignored. Still named `inky-frame` on purpose: the D1 database, the Pi hostname `inky-frame.local`, the Pi folder `~/inky-frame` and the service `inky-frame`.
 
 A digital photo frame on an E-Ink display. Friends upload photos and the frame shows them.
 
