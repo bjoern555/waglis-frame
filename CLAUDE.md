@@ -87,6 +87,8 @@ A Python script on the Pi that:
 - `pi/`: lives in `~/inky-frame/` on the Pi. `frame_poller.py` polls `/api/latest`, downloads new images and shows them via `show_image.prepare/show`.
   - Config: `~/inky-frame/frame.env` (see `frame.env.example`). State: `~/.local/state/inky-frame/`.
   - Service: `inky-frame.service`, installed to `/etc/systemd/system/`. Logs: `journalctl -u inky-frame -f`.
+- **Wi-Fi on the Pi** (NetworkManager, 2.4 GHz only): changing networks needs `sudo nmcli` (user runs it). If the Pi is somewhere it knows no Wi-Fi, use the **hotspot trick**: name the iPhone hotspot like a network the Pi knows (same password, "Maximize Compatibility" on, keep the hotspot page open), connect the Mac to it, then add the new network with `sudo nmcli connection add type wifi ... connection.autoconnect-priority 10`. Watch out: iPhone/Mac keyboards turn `"` into “ ” and they end up inside the name/password; fix with `nmcli connection modify <UUID> ...` and type quotes in Terminal.
+- **Display fault (2026-12-24):** after the frame was moved through the cold, the panel stopped answering (every `busy_wait` times out, refresh wait hits 65 s; first only one half updated). Pi, header and board detection are fine. Plan: let it warm up/dry at room temperature, then one test; a healthy refresh takes ~30 s without warnings. If it stays silent → Pimoroni warranty.
 - `sudo` on the Pi **asks for a password**, so Claude can't run it over SSH; the user runs sudo commands in their own Pi terminal.
 - Deploy the Pi code with `./deploy-pi.sh` (rsync `pi/` → `~/inky-frame/` + restart the service).
 - To test the poller against local `wrangler dev`: `ssh -R 8787:localhost:8787 ...` and set `FRAME_URL=http://localhost:8787`.
