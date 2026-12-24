@@ -40,6 +40,7 @@ const MANIFEST = JSON.stringify({
 });
 
 const QUEUE_LIMIT = 100;
+const FRAME_ONLINE_MS = 3 * 60 * 1000; // the Pi polls every 60 s; 3 missed polls → offline
 const ROTATION_HOUR = 3;
 const TZ = "Europe/Zurich";
 const MAX_BYTES = 20 * 1024 * 1024; // KV values can be up to 25 MiB
@@ -85,6 +86,8 @@ async function route(request, env) {
   if (pathname === "/api/latest" || pathname.startsWith("/api/image/")) {
     if (!(await piAuthorized(request, env))) return json({ error: "unauthorized" }, 401);
     if (pathname === "/api/latest") {
+      // Heartbeat for the online light in the app (D1, not KV: KV allows only 1k writes/day).
+      await setState(env, "frame_seen", new Date().toISOString());
       const cur = await getCurrent(env);
       return json(cur ? { key: cur.key, uploaded_at: cur.since } : { key: null });
     }
@@ -321,6 +324,7 @@ async function state(env) {
   // Preview of the next 2 nightly changes (same logic as rotate()).
   const { hour } = zurichNow();
   const lastRotation = await getState(env, "last_rotation");
+  const frameSeen = await getState(env, "frame_seen");
   let d = hour < ROTATION_HOUR || lastRotation !== today ? today : addDays(today, 1);
   const q = queue.map((x) => x.id);
   const upcoming = [];
@@ -335,6 +339,7 @@ async function state(env) {
     queue: queue.map((q) => q.id),
     plans,
     upcoming,
+    frame: { seen: frameSeen, online: !!frameSeen && Date.now() - Date.parse(frameSeen) < FRAME_ONLINE_MS },
     limit: QUEUE_LIMIT,
     today,
   };
